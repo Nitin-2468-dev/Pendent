@@ -1,0 +1,20 @@
+[project]
+name = "amaranth"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "amaranth-yosys>=0.71.0.0.post135",
+    "numpy>=2.5.5",
+    "pytest>=9.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "amaranth",
+    "pytest-xdist>=3.8.0",
+]
+
+[tool.uv.sources]
+amaranth = { workspace = true }

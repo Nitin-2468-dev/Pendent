@@ -3,7 +3,7 @@ project:
   title: "FLIP Fluid Simulation Pendant ASIC"
   author: "Nitin Swarnkar"
   discord: "nitin2468"
-  description: "256-particle Q4.12 PIC/FLIP fluid simulation ASIC with QPI PSRAM and I2C LIS2DW12/IS31FL3741A drivers for a 216-LED circular pendant"
+  description: "256-particle Q4.12 PIC/FLIP fluid simulation ASIC with ESP-PSRAM64H QPI memory, LIS2DW12 accelerometer, and HT16D33B LED driver for a 216-LED circular pendant"
   language: "Amaranth"
   clock_hz: 25000000
 
@@ -20,34 +20,34 @@ project:
 # The pinout of your project. Must match the hardware connections.
 pinout:
   # Inputs
-  ui[0]: "lis_int2_sleep (LIS2DW12 INT2 sleep state)"
-  ui[1]: "shake_btn (wake / splash impulse trigger)"
-  ui[2]: "ext_frame_sync (external 60 Hz frame trigger)"
-  ui[3]: "auto_run_en (1 = internal 60 Hz frame timer, 0 = ext_frame_sync)"
+  ui[0]: "lis_int2_sleep (LIS2DW12 INT2 sleep-state input)"
+  ui[1]: "shake_btn (wake override; forces the system out of sleep)"
+  ui[2]: "ext_frame_sync (external frame trigger)"
+  ui[3]: "auto_run_en (1 = internal 60 Hz frame timer, 0 = external frame trigger)"
   ui[4]: "accel_sa0 (LIS2DW12 I2C address select)"
-  ui[5]: "force_awake (1 = disable 90-frame sleep clock gating)"
-  ui[6]: ""
-  ui[7]: ""
+  ui[5]: "force_awake (1 = override sleep input and keep simulation awake)"
+  ui[6]: "Unused"
+  ui[7]: "Unused"
 
   # Outputs
   uo[0]: "psram_sclk (ESP-PSRAM64H QPI clock)"
   uo[1]: "psram_ce_n (ESP-PSRAM64H active-low chip select)"
-  uo[2]: "psram_trans_dir (Level shifter direction: 1=ASIC->PSRAM, 0=PSRAM->ASIC)"
+  uo[2]: "psram_trans_dir (Level-shifter direction: 1 = ASIC to PSRAM, 0 = PSRAM to ASIC)"
   uo[3]: "core_busy (FLIP physics pipeline active)"
-  uo[4]: "frame_done (1-cycle pulse on FLIP frame completion)"
-  uo[5]: "clock_gated_sleep (high when fluid settled for 90 frames)"
+  uo[4]: "frame_done (1-cycle pulse when a FLIP frame completes)"
+  uo[5]: "clock_gated_sleep (simulation held idle after sleep detection)"
   uo[6]: "i2c_busy (I2C master transaction active)"
-  uo[7]: "error_flag (psram_error | i2c_ack_error | velocity_overflow)"
+  uo[7]: "error_flag (PSRAM error OR I2C ACK error OR velocity overflow)"
 
   # Bidirectional pins
-  uio[0]: "psram_dq0 (ESP-PSRAM64H SIO0 / MOSI)"
-  uio[1]: "psram_dq1 (ESP-PSRAM64H SIO1 / MISO)"
-  uio[2]: "psram_dq2 (ESP-PSRAM64H SIO2)"
-  uio[3]: "psram_dq3 (ESP-PSRAM64H SIO3)"
-  uio[4]: "i2c_sda (Open-drain I2C data for LIS2DW12 & IS31FL3741A)"
-  uio[5]: "i2c_scl (Open-drain I2C clock for LIS2DW12 & IS31FL3741A)"
-  uio[6]: "psram_trans_oe_n (Level shifter active-low output enable)"
-  uio[7]: "is31_sdb (IS31FL3741A hardware shutdown bar, driven high)"
+  uio[0]: "psram_dq0 (ESP-PSRAM64H QPI data lane 0)"
+  uio[1]: "psram_dq1 (ESP-PSRAM64H QPI data lane 1)"
+  uio[2]: "psram_dq2 (ESP-PSRAM64H QPI data lane 2)"
+  uio[3]: "psram_dq3 (ESP-PSRAM64H QPI data lane 3)"
+  uio[4]: "i2c_sda (Open-drain I2C data for LIS2DW12 and HT16D33B)"
+  uio[5]: "i2c_scl (Open-drain I2C clock for LIS2DW12 and HT16D33B)"
+  uio[6]: "psram_trans_oe_n (Combined active-low level-shifter output enable)"
+  uio[7]: "led_sdb (HT16D33B shutdown control, held high)"
 
 # Do not change!
 yaml_version: 6

@@ -17,6 +17,7 @@ src/Amaranth/asic_amaranth_port/
 pendent.zip
 run.sh
 src/Amaranth/build
+src/Amaranth/i2c_tb.py
 Pendent.zip
 list
 download_datasheet_images.sh
