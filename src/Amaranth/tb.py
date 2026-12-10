@@ -11,6 +11,36 @@ from asic import PendantSystemTop, TTUmFlipPendant
 SHIFT = 12
 SCALE = 1 << SHIFT
 
+OSS_CAD_SUITE = Path("C:/oss-cad-suite")
+
+
+def _to_verilog(il_text: str) -> str:
+    """Convert Amaranth RTLIL to Verilog with the OSS CAD Suite yosys.
+
+    Amaranth's verilog.convert is broken on this Windows box (its bundled
+    yosys chokes on the piped RTLIL line endings), so we dump RTLIL and run
+    yosys on the file directly.
+    """
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+
+    yosys = shutil.which("yosys") or str(OSS_CAD_SUITE / "bin" / "yosys.exe")
+    env = os.environ.copy()
+    env["PATH"] = f"{OSS_CAD_SUITE / 'bin'}{os.pathsep}{OSS_CAD_SUITE / 'lib'}{os.pathsep}{env['PATH']}"
+    with tempfile.TemporaryDirectory() as tmp:
+        il_path = Path(tmp) / "project.il"
+        v_path = Path(tmp) / "project.v"
+        il_path.write_text(il_text)
+        r = subprocess.run(
+            [yosys, "-q", "-p", f"read_rtlil {il_path}; write_verilog {v_path}"],
+            env=env, capture_output=True, text=True,
+        )
+        if r.returncode != 0:
+            raise RuntimeError(f"yosys failed:\n{r.stderr}")
+        return v_path.read_text()
+
 
 class SimpleFlipSim:
     """Quick fixed-point Q4.12 model to test particle motion inside the circular pendant."""
@@ -31,7 +61,7 @@ class SimpleFlipSim:
 
 def export_verilog(build_dir: Path):
     from amaranth import ClockDomain, ClockSignal, Elaboratable, Module, ResetSignal, Signal
-    from amaranth.back import verilog
+    from amaranth.back import rtlil
 
     build_dir.mkdir(parents=True, exist_ok=True)
 
@@ -68,7 +98,7 @@ def export_verilog(build_dir: Path):
         tt_top.uio_in, tt_top.uio_out, tt_top.uio_oe,
         tt_top.ena, tt_top.sync.clk, tt_top.rst_n,
     ]
-    tt_v = verilog.convert(tt_top, name="tt_um_flip_pendant", ports=tt_ports)
+    tt_v = _to_verilog(rtlil.convert(tt_top, name="tt_um_flip_pendant", ports=tt_ports))
 
     out_path = build_dir / "project.v"
     out_path.write_text(tt_v)

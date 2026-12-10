@@ -26,11 +26,11 @@ async def test_project(dut):
     dut._log.info(f"Post-reset uo_out={dut.uo_out.value} uio_out={dut.uio_out.value} uio_oe={dut.uio_oe.value}")
 
     # Check static output/enable pins immediately after reset release:
-    # uio_out[7] = is31_sdb must be 1 (IS31FL3741A enabled) and uio_oe[7] = 1
+    # uio_out[7] is an unused pin held high, and uio_oe[7] = 1
     uio_out_val = int(dut.uio_out.value)
     uio_oe_val = int(dut.uio_oe.value)
-    assert (uio_out_val >> 7) & 1 == 1, "IS31FL3741A SDB (uio_out[7]) should be driven high"
-    assert (uio_oe_val >> 7) & 1 == 1, "IS31FL3741A SDB (uio_oe[7]) output enable must be 1"
+    assert (uio_out_val >> 7) & 1 == 1, "uio_out[7] (unused) should be driven high"
+    assert (uio_oe_val >> 7) & 1 == 1, "uio_oe[7] (unused) output enable must be 1"
     assert (uio_oe_val >> 6) & 1 == 1, "PSRAM translator OE# (uio_oe[6]) output enable must be 1"
 
     # Wait for the I2C master to assert busy (uo_out[6]) as LIS2DW12 boot init begins
@@ -49,4 +49,4 @@ async def test_project(dut):
 
     assert saw_i2c_busy, "I2C master (uo_out[6]) did not become busy for LIS2DW12 init"
     assert saw_scl_toggle, "I2C SCL open-drain enable (uio_oe[5]) did not toggle"
-    dut._log.info("Verified reset, IS31FL3741A SDB, and LIS2DW12 I2C boot sequence start!")
+    dut._log.info("Verified reset, unused output pin, and LIS2DW12 I2C boot sequence start!")

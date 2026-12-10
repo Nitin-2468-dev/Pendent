@@ -643,7 +643,9 @@ class PsramStreamFlipCore(Elaboratable):
     BASE_U        = 0x0D60
     BASE_V        = 0x0E70
 
-    def __init__(self, sys_clk_hz=25_000_000, qpi_clk_hz=12_500_000):
+    ST_SEED = 4  # write the 16x16 particle grid to PSRAM once, on first start
+
+    def __init__(self, sys_clk_hz=25_000_000, qpi_clk_hz=12_500_000, psram=None):
         self.start = Signal()
         self.gx = Signal(signed(8))
         self.gy = Signal(signed(8))
@@ -668,7 +670,12 @@ class PsramStreamFlipCore(Elaboratable):
         self.dens_rd_valid = Signal()
         self.dens_rd_data = Signal(32)
 
-        self.psram = PsramController(sys_clk_hz=sys_clk_hz, qpi_clk_hz=qpi_clk_hz)
+        # A different memory controller (e.g. an FPGA BRAM model) can be
+        # injected for non-ASIC builds; the default keeps the QPI PSRAM.
+        self.psram = (
+            psram if psram is not None
+            else PsramController(sys_clk_hz=sys_clk_hz, qpi_clk_hz=qpi_clk_hz)
+        )
 
     def elaborate(self, platform):
         m = Module()
@@ -690,6 +697,8 @@ class PsramStreamFlipCore(Elaboratable):
         state = Signal(3, init=0)
         sub = Signal(4)
         idx = Signal(9)
+        seed_word = Signal(2)   # 0=px 1=py 2=vx 3=vy within a particle
+        seeded = Signal()       # particles already written after reset?
 
         px = Signal(signed(20))
         py = Signal(signed(20))
@@ -731,18 +740,54 @@ class PsramStreamFlipCore(Elaboratable):
         cell_addr = Cat(cell_y, cell_x)
         cell_ok = inside_circle(cell_x, cell_y)
 
+        # Particle seed: 16x16 grid at cell centres, zero velocity. Position is
+        # (x + 0.5, y + 0.5) in Q4.12, stored in the low 20 bits like the rest.
+        seed_cx = idx[:8][0:4]
+        seed_cy = idx[:8][4:8]
+        seed_px = (seed_cx << 12) + (1 << 11)
+        seed_py = (seed_cy << 12) + (1 << 11)
+        seed_addr = (idx[:8] << 2) + seed_word
+        seed_wdata = Mux(seed_word[1], Const(0, 32),
+                     Mux(seed_word[0], Cat(seed_py, Const(0, 12)),
+                         Cat(seed_px, Const(0, 12))))
+
         m.d.sync += self.done.eq(0)
 
         with m.Switch(state):
             with m.Case(0):
                 with m.If(self.start & psram.init_done):
-                    m.d.sync += [idx.eq(0), sub.eq(0), state.eq(1)]
+                    m.d.sync += [idx.eq(0), sub.eq(0), seed_word.eq(0)]
+                    with m.If(seeded):
+                        m.d.sync += state.eq(1)
+                    with m.Else():
+                        m.d.sync += state.eq(self.ST_SEED)
                 with m.Elif(self.dens_rd_req & psram.ready):
                     m.d.comb += [
                         psram.req.eq(1),
                         psram.we.eq(0),
                         psram.addr.eq(self.BASE_DENSITY + self.dens_rd_addr),
                     ]
+
+            with m.Case(self.ST_SEED):
+                with m.If(sub == 0):
+                    with m.If(psram.ready):
+                        m.d.comb += [
+                            psram.req.eq(1), psram.we.eq(1),
+                            psram.addr.eq(seed_addr),
+                            psram.wdata.eq(seed_wdata),
+                        ]
+                        m.d.sync += sub.eq(1)
+                with m.Else():
+                    with m.If(psram.done):
+                        m.d.sync += sub.eq(0)
+                        with m.If(seed_word == 3):
+                            m.d.sync += seed_word.eq(0)
+                            with m.If(idx == 255):
+                                m.d.sync += [seeded.eq(1), idx.eq(0), state.eq(1)]
+                            with m.Else():
+                                m.d.sync += idx.eq(idx + 1)
+                        with m.Else():
+                            m.d.sync += seed_word.eq(seed_word + 1)
 
             with m.Case(1):
                 with m.If(sub == 0):
